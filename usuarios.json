@@ -1,0 +1,37 @@
+{
+    "ian_mateo": {
+        "nombre": "mateo",
+        "edad": "2",
+        "peso": "5",
+        "usuario": "ian_mateo",
+        "password": "123"
+    },
+    "Leti": {
+        "nombre": "Leticia ",
+        "edad": "9 A\u00f1os",
+        "peso": "70",
+        "usuario": "Leti",
+        "password": "1234"
+    },
+    "magda": {
+        "nombre": "Magdalena",
+        "edad": "3 A\u00f1os",
+        "peso": "20",
+        "usuario": "magda",
+        "password": "1234"
+    },
+    "Lety": {
+        "nombre": "Leticia",
+        "edad": "3 A\u00f1os",
+        "peso": "25",
+        "usuario": "Lety",
+        "password": "1234"
+    },
+    "pato": {
+        "nombre": "pato",
+        "edad": "2 Meses",
+        "peso": "25",
+        "usuario": "pato",
+        "password": "1234"
+    }
+}

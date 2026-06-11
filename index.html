@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PediCare Temp-Track</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    
+    <style>
+        :root {
+            --primary: #4A5568; 
+            --primary-light: #E2E8F0;
+            --success: #28a745;
+            --warning: #ffc107;
+            --danger: #dc3545;
+            --bg-color: #f4f7f6;
+            --text-dark: #333;
+            --text-light: #777;
+        }
+
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; background-color: #333; display: flex; justify-content: center; height: 100vh; }
+        .app-container { width: 100%; max-width: 414px; background: var(--bg-color); height: 100%; position: relative; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        .topbar { background: white; color: var(--primary); padding: 15px 20px; display: none; align-items: center; justify-content: space-between; box-shadow: 0 2px 5px rgba(0,0,0,0.05); z-index: 10; }
+        .topbar.active { display: flex; }
+        .topbar h2 { margin: 0; font-size: 18px; font-weight: 600; }
+        .menu-btn, .bell-btn { background: none; border: none; font-size: 20px; color: var(--primary); cursor: pointer; position: relative;}
+        .badge { position: absolute; top: -5px; right: -5px; background: var(--danger); color: white; font-size: 10px; padding: 2px 5px; border-radius: 50%; display: none; }
+        .sidebar-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 20; display: none; opacity: 0; transition: opacity 0.3s; }
+        .sidebar { position: absolute; top: 0; left: -280px; width: 260px; height: 100%; background: white; z-index: 30; transition: left 0.3s ease; display: flex; flex-direction: column; box-shadow: 2px 0 10px rgba(0,0,0,0.1); }
+        .sidebar.open { left: 0; }
+        .sidebar-profile { padding: 30px 20px; background: var(--primary-light); display: flex; align-items: center; gap: 15px; border-bottom: 1px solid #eee; }
+        .sidebar-profile img { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; }
+        .sidebar-profile div h3 { margin: 0; color: var(--primary); font-size: 18px; }
+        .close-sidebar { margin-left: auto; border: none; background: none; font-size: 20px; color: var(--text-light); cursor: pointer; }
+        .sidebar-nav { flex: 1; padding: 20px 0; overflow-y: auto; }
+        .nav-item { padding: 15px 25px; display: flex; align-items: center; gap: 15px; color: var(--text-dark); text-decoration: none; font-weight: 500; cursor: pointer; transition: background 0.2s; }
+        .nav-item i { width: 20px; text-align: center; color: var(--primary); font-size: 18px; }
+        .nav-item:hover, .nav-item.active-nav { background: var(--primary-light); color: var(--primary); }
+        .screen-content { flex: 1; overflow-y: auto; display: none; padding: 20px; background: var(--bg-color); }
+        .screen-content.active { display: block; }
+        .full-screen { display: none; height: 100%; padding: 30px; flex-direction: column; justify-content: center; align-items: center; background: white; }
+        .full-screen.active { display: flex; }
+        
+        .logo-img { width: 80%; max-width: 280px; height: auto; margin-bottom: 30px; }
+        
+        input { width: 100%; padding: 14px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 10px; box-sizing: border-box; font-size: 15px; outline: none; }
+        input:focus { border-color: var(--primary); }
+        .btn { width: 100%; padding: 15px; background-color: var(--primary); color: white; border: none; border-radius: 10px; font-weight: bold; font-size: 16px; cursor: pointer; margin-bottom: 10px; transition: opacity 0.2s; }
+        .btn:active { opacity: 0.8; }
+        .btn:disabled { background-color: #cccccc !important; cursor: not-allowed; } 
+        .btn-outline { background-color: white; color: var(--primary); border: 2px solid var(--primary); }
+        .card { background: white; border-radius: 15px; padding: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.03); margin-bottom: 15px; }
+        
+        .status-badge { text-align: center; margin-bottom: 20px; font-weight: bold; padding: 5px 15px; border-radius: 20px; display: inline-block; }
+        .status-normal { background: #e8f5e9; color: var(--success); }
+        .status-warning { background: #fff3cd; color: #856404; }
+        .status-fever { background: #ffebee; color: var(--danger); }
+        
+        .temp-circle-wrapper { display: flex; flex-direction: column; align-items: center; margin: 20px 0; }
+        .temp-circle { width: 180px; height: 180px; border: 10px solid var(--success); border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-direction: column; box-shadow: 0 0 20px rgba(40,167,69,0.2); transition: border-color 0.3s; }
+        .temp-value { font-size: 50px; font-weight: bold; color: var(--text-dark); line-height: 1; margin-bottom: 5px; }
+        .temp-unit { font-size: 20px; color: var(--text-light); }
+        .chart-container { width: 100%; height: 200px; margin-top: 10px; }
+        
+        .list-item { display: flex; align-items: center; gap: 15px; padding: 15px; background: white; border-radius: 10px; margin-bottom: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.02); border-left: 4px solid var(--primary); }
+        .item-icon { background: var(--primary-light); color: var(--primary); padding: 10px; border-radius: 50%; }
+        .item-details h4 { margin: 0 0 5px 0; font-size: 15px; color: var(--text-dark); }
+        .item-details p { margin: 0; font-size: 12px; color: var(--text-light); }
+        .item-temp { margin-left: auto; font-weight: bold; font-size: 16px; color: var(--text-dark); }
+        
+        .toast { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); background: var(--danger); color: white; padding: 12px 20px; border-radius: 30px; box-shadow: 0 4px 15px rgba(220,53,69,0.4); font-size: 14px; font-weight: bold; z-index: 100; display: flex; align-items: center; gap: 10px; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+        .toast.show { opacity: 1; }
+        .toast.success { background: var(--success); box-shadow: 0 4px 15px rgba(40,167,69,0.4); }
+        .toast.warning { background: var(--warning); color: #333; box-shadow: 0 4px 15px rgba(255,193,7,0.4); }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+
+    <audio id="alarmaAudio" loop>
+        <source src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg" type="audio/ogg">
+    </audio>
+
+    <div id="toast-alert" class="toast">
+        <i id="toast-icon" class="fas fa-exclamation-triangle"></i>
+        <span id="toast-message">Mensaje</span>
+    </div>
+
+    <div id="login-screen" class="full-screen active">
+        <img src="static/LOGO_GUARDIAN.png" alt="PediCare Logo" class="logo-img" onerror="this.style.display='none'">
+        
+        <h3 style="color:var(--text-dark); margin-bottom:20px;">Iniciar Sesión</h3>
+        <label style="align-self: flex-start; font-size: 12px; color: var(--text-light); margin-bottom: 5px;">Usuario</label>
+        <input type="text" id="login-user" placeholder="Ej: patorivera">
+        <label style="align-self: flex-start; font-size: 12px; color: var(--text-light); margin-bottom: 5px;">Contraseña</label>
+        <input type="password" id="login-pass" placeholder="Ingresa tu contraseña">
+        <button class="btn" onclick="loginUsuario()">Ingresar</button>
+        <button class="btn btn-outline" onclick="cambiarPantallaFull('register-screen')">Crear Cuenta</button>
+    </div>
+
+    <div id="register-screen" class="full-screen">
+        <h3 style="color:var(--primary); margin-bottom: 20px;">Nuevo Paciente</h3>
+        <input type="text" id="reg-nombre" placeholder="Nombre Paciente (Ej: Mateo Rivera)">
+        <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+            <input type="number" id="reg-edad" placeholder="Edad (Ej: 9)" style="flex: 1; margin-bottom: 0;">
+            <select id="reg-unidad-edad" style="padding: 14px; border: 1px solid #ddd; border-radius: 10px; font-size: 15px; outline: none; background: white; width: 120px;">
+                <option value="Meses">Meses</option>
+                <option value="Años">Años</option>
+            </select>
+        </div>
+        <input type="number" id="reg-peso" placeholder="Peso en kg (Ej: 18.5)">
+        <input type="text" id="reg-user" placeholder="Crea un nombre de usuario">
+        <input type="password" id="reg-pass" placeholder="Crea una contraseña">
+        <button class="btn" onclick="registrarUsuario()">Guardar y Registrar</button>
+        <button class="btn btn-outline" onclick="cambiarPantallaFull('login-screen')">Volver</button>
+    </div>
+
+    <div id="app-topbar" class="topbar">
+        <button class="menu-btn" onclick="toggleMenu()"><i class="fas fa-bars"></i></button>
+        <h2 id="topbar-title">Monitoreo</h2>
+        <button class="bell-btn" onclick="navegarA('notificaciones-screen', 'Notificaciones')">
+            <i class="fas fa-bell"></i>
+            <span class="badge" id="notif-badge">0</span>
+        </button>
+    </div>
+
+    <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleMenu()"></div>
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-profile">
+            <img src="https://ui-avatars.com/api/?name=Paciente&background=4A5568&color=fff" id="avatar-sidebar">
+            <div><h3 id="nombre-perfil-sidebar">Paciente</h3></div>
+            <button class="close-sidebar" onclick="toggleMenu()"><i class="fas fa-times"></i></button>
+        </div>
+        <nav class="sidebar-nav">
+            <a class="nav-item" onclick="navegarA('perfil-screen', 'Perfil')"><i class="fas fa-user"></i> Perfil del Paciente</a>
+            <a class="nav-item active-nav" onclick="navegarA('dashboard-screen', 'Monitoreo')"><i class="fas fa-heartbeat"></i> Monitoreo en Tiempo Real</a>
+            <a class="nav-item" onclick="navegarA('historial-screen', 'Historial')"><i class="fas fa-history"></i> Historial de Fiebre</a>
+            <a class="nav-item" onclick="navegarA('consejos-screen', 'Consejos')"><i class="fas fa-lightbulb"></i> Consejos de Cuidado</a>
+            <a class="nav-item" onclick="navegarA('notificaciones-screen', 'Notificaciones')"><i class="fas fa-bell"></i> Notificaciones</a>
+            <a class="nav-item" onclick="navegarA('config-screen', 'Configuración')"><i class="fas fa-cog"></i> Configuración</a>
+        </nav>
+        <div style="padding: 20px;">
+            <button class="btn btn-outline" style="padding: 10px; font-size: 14px;" onclick="cerrarSesion()"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</button>
+        </div>
+    </div>
+
+    <div id="perfil-screen" class="screen-content">
+        <div class="card" style="text-align: center;">
+            <img src="https://ui-avatars.com/api/?name=Paciente&background=4A5568&color=fff&size=100" id="avatar-pantalla" style="border-radius: 50%; margin-bottom:10px;">
+            <h2 id="nombre-perfil-pantalla" style="margin:0; color:var(--primary);">Nombre</h2>
+            <p id="edad-peso-perfil" style="color:var(--text-light); margin-top:5px;">Edad: - | Peso: -</p>
+        </div>
+        <div class="card">
+            <h4 style="margin-top:0; color:var(--text-dark);"><i class="fas fa-microchip" style="color:var(--primary);"></i> Detalles del Equipo</h4>
+            <p style="margin:5px 0;">Dispositivo: <b>PediCare Temp-Track</b></p>
+            <p style="margin:5px 0;">Montaje: <b>Correa cruzada en X (3 puntos)</b></p>
+            <p style="margin:5px 0;">Conexión: <b>BLE (Web Bluetooth)</b></p>
+        </div>
+    </div>
+
+    <div id="dashboard-screen" class="screen-content active">
+        
+        <div class="card" style="text-align: center; border: 2px solid #007bff;">
+            <h4 style="margin-top:0; font-size: 14px; color: #007bff;"><i class="fab fa-bluetooth-b"></i> Enlace de Hardware</h4>
+            <button id="btnConectar" class="btn" style="background-color: #007bff; margin-bottom: 0;" onclick="conectarBluetooth()">
+                Vincular Sensor PediCare
+            </button>
+        </div>
+
+        <div class="card temp-circle-wrapper">
+            <div id="estado-badge" class="status-badge status-normal">Estado: Esperando Datos</div>
+            <div class="temp-circle" id="circle-indicator">
+                <div class="temp-value" id="temp-display">--.-</div>
+                <div class="temp-unit">°C</div>
+            </div>
+            <p style="color:var(--text-light); font-size:12px; margin-top:15px;">Última actualización: <span id="hora-act">--:--</span></p>
+        </div>
+        
+        <div class="card">
+            <h4 style="margin-top:0; font-size: 14px;">Tendencia Térmica</h4>
+            <div class="chart-container">
+                <canvas id="tempChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card" style="text-align: center;">
+            <h4 style="margin-top:0; font-size: 14px;">Generar Reporte Médico</h4>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                <button id="btnIniciar" class="btn" style="background-color: #4CAF50; margin-bottom: 0;" onclick="iniciarMedicion()">▶ Iniciar Grabación</button>
+                <button id="btnDetener" class="btn" style="background-color: #f44336; margin-bottom: 0;" onclick="detenerMedicion()" disabled>⏹ Detener Grabación</button>
+                <button id="btnDescargar" class="btn" style="background-color: #008CBA; margin-bottom: 0;" onclick="descargarPDF()" disabled>📄 Descargar PDF Nativo</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="historial-screen" class="screen-content">
+        <p style="color:var(--text-light); font-size: 14px; margin-bottom: 20px;">Registro histórico de eventos térmicos.</p>
+        <div id="historial-lista"><div style="text-align:center; color:#ccc; padding:20px;">No hay registros recientes.</div></div>
+    </div>
+    
+    <div id="notificaciones-screen" class="screen-content">
+        <div id="notif-lista"><div style="text-align:center; color:#ccc; padding:20px;">No tienes notificaciones.</div></div>
+    </div>
+    
+    <div id="consejos-screen" class="screen-content">
+        <div class="card"><h4 style="color:var(--primary); margin-top:0;"><i class="fas fa-tint"></i> Hidratación</h4><p style="font-size:14px; color:var(--text-light);">Ofrezca líquidos frecuentemente.</p></div>
+        <div class="card"><h4 style="color:var(--primary); margin-top:0;"><i class="fas fa-tshirt"></i> Ropa Ligera</h4><p style="font-size:14px; color:var(--text-light);">No abrigue en exceso al paciente.</p></div>
+    </div>
+    
+    <div id="config-screen" class="screen-content">
+        <div class="card">
+            <h4 style="margin-top:0;">Reglas de Alarma</h4>
+            <p style="font-size:13px; color:var(--text-light);">Personaliza los umbrales de advertencia.</p>
+            <hr style="border:0; border-top:1px solid #eee; margin:15px 0;">
+            
+            <label style="font-weight:bold; font-size: 14px; display:block; margin-bottom:5px;">Alerta Amarilla (Precaución °C)</label>
+            <input type="number" id="input-umbral-pre" value="37.0" step="0.1">
+
+            <label style="font-weight:bold; font-size: 14px; display:block; margin-top:10px; margin-bottom:5px;">Alerta Roja (Fiebre Alta °C)</label>
+            <input type="number" id="input-umbral" value="38.0" step="0.1">
+            
+            <button class="btn" style="margin-top: 15px;" onclick="guardarConfig()">Guardar Cambios</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    /* ================= FUNCIONES DE LOGIN / REGISTRO (CON FETCH JSON) ================= */
+    
+    async function loginUsuario() {
+        const usuario = document.getElementById('login-user').value.trim();
+        const password = document.getElementById('login-pass').value;
+
+        if(!usuario || !password) { mostrarToast("Ingresa usuario y contraseña", "error"); return; }
+
+        try {
+            // 1. Intentamos leer el archivo usuarios.json desde tu repositorio de GitHub Pages
+            const response = await fetch('usuarios.json?nocache=' + new Date().getTime());
+            let usuariosDeGithub = {};
+            
+            if (response.ok) {
+                usuariosDeGithub = await response.json();
+            } else {
+                console.warn("No se pudo leer el archivo usuarios.json en GitHub. Usando solo respaldo local.");
+            }
+
+            // 2. Traer también cuentas creadas localmente en esta sesión como respaldo
+            let usuariosLocales = JSON.parse(localStorage.getItem('usuarios_pedicare')) || {};
+            
+            // 3. Buscar coincidencia priorizando el JSON global de GitHub
+            const datos = usuariosDeGithub[usuario] || usuariosLocales[usuario];
+
+            if(datos && datos.password === password) {
+                mostrarToast("Sesión iniciada con éxito", "success");
+                
+                document.getElementById('nombre-perfil-sidebar').innerText = datos.nombre;
+                document.getElementById('nombre-perfil-pantalla').innerText = datos.nombre;
+                document.getElementById('edad-peso-perfil').innerText = `Edad: ${datos.edad} | Peso: ${datos.peso} kg`;
+                
+                const urlAvatar = `https://ui-avatars.com/api/?name=${datos.nombre.replace(/ /g, '+')}&background=4A5568&color=fff`;
+                document.getElementById('avatar-sidebar').src = urlAvatar;
+                document.getElementById('avatar-pantalla').src = urlAvatar;
+                
+                iniciarApp();
+            } else {
+                mostrarToast("Usuario o contraseña incorrectos", "error");
+            }
+        } catch (error) {
+            console.error("Error crítico al procesar usuarios:", error);
+            mostrarToast("Error de conexión con la lista de usuarios", "error");
+        }
+    }
+
+    function registrarUsuario() {
+        const nombre = document.getElementById('reg-nombre').value;
+        const edadNumero = document.getElementById('reg-edad').value;
+        const edadUnidad = document.getElementById('reg-unidad-edad').value;
+        const edad = edadNumero + " " + edadUnidad;
+        const peso = document.getElementById('reg-peso').value;
+        const usuario = document.getElementById('reg-user').value.trim();
+        const password = document.getElementById('reg-pass').value;
+
+        if(!nombre || !edadNumero || !peso || !usuario || !password) {
+            mostrarToast("Llena todos los campos", "error"); return;
+        }
+
+        let usuariosLocales = JSON.parse(localStorage.getItem('usuarios_pedicare')) || {};
+        if(usuariosLocales[usuario]) {
+            mostrarToast("El usuario ya existe en este teléfono", "error"); return;
+        }
+
+        usuariosLocales[usuario] = { nombre, edad, peso, password };
+        localStorage.setItem('usuarios_pedicare', JSON.stringify(usuariosLocales));
+        
+        mostrarToast("Cuenta local guardada. (Para global, agrégala al JSON)", "success");
+        ['reg-nombre', 'reg-edad', 'reg-peso', 'reg-user', 'reg-pass'].forEach(id => document.getElementById(id).value = '');
+        cambiarPantallaFull('login-screen');
+    }
+
+    /* ================= INTERFAZ Y NAVEGACIÓN ================= */
+    
+    function iniciarApp() {
+        document.getElementById('login-screen').classList.remove('active');
+        document.getElementById('app-topbar').classList.add('active');
+        navegarA('dashboard-screen', 'Monitoreo');
+        iniciarGrafica();
+    }
+
+    function cerrarSesion() {
+        toggleMenu(); 
+        document.getElementById('login-user').value = '';
+        document.getElementById('login-pass').value = '';
+        if(dispositivoBluetooth && dispositivoBluetooth.gatt.connected) {
+            dispositivoBluetooth.gatt.disconnect();
+        }
+        document.getElementById('app-topbar').classList.remove('active');
+        document.querySelectorAll('.screen-content').forEach(s => s.classList.remove('active'));
+        document.getElementById('login-screen').classList.add('active');
+        mostrarToast("Sesión finalizada", "success");
+    }
+
+    function mostrarToast(mensaje, tipo="error") {
+        const toast = document.getElementById('toast-alert');
+        const icon = document.getElementById('toast-icon');
+        document.getElementById('toast-message').innerText = mensaje;
+        
+        toast.className = 'toast'; 
+        if(tipo === "success") { toast.classList.add('success'); icon.className = 'fas fa-check-circle'; } 
+        else if(tipo === "warning") { toast.classList.add('warning'); icon.className = 'fas fa-exclamation-triangle'; } 
+        else { icon.className = 'fas fa-exclamation-triangle'; }
+        
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    function cambiarPantallaFull(id) { document.querySelectorAll('.full-screen').forEach(s => s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+    
+    function navegarA(idPantalla, titulo) { 
+        document.getElementById('sidebar').classList.remove('open'); 
+        document.getElementById('sidebar-overlay').style.display = 'none'; 
+        setTimeout(() => { document.getElementById('sidebar-overlay').style.opacity = '0'; }, 10); 
+        document.getElementById('topbar-title').innerText = titulo; 
+        document.querySelectorAll('.screen-content').forEach(s => s.classList.remove('active')); 
+        document.getElementById(idPantalla).classList.add('active'); 
+        
+        try {
+            if (typeof event !== 'undefined' && event.currentTarget && event.currentTarget.classList) {
+                document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active-nav')); 
+                event.currentTarget.classList.add('active-nav');
+            }
+        } catch(e) {}
+    }
+
+    function toggleMenu() { 
+        const sidebar = document.getElementById('sidebar'); 
+        const overlay = document.getElementById('sidebar-overlay'); 
+        if (sidebar.classList.contains('open')) { 
+            sidebar.classList.remove('open'); overlay.style.opacity = '0'; setTimeout(() => { overlay.style.display = 'none'; }, 300); 
+        } else { 
+            overlay.style.display = 'block'; setTimeout(() => { overlay.style.opacity = '1'; }, 10); sidebar.classList.add('open'); 
+        } 
+    }
+
+    /* ================= LÓGICA DEL MONITOR Y GRÁFICAS ================= */
+    let tempChart;
+    let umbralFiebre = 38.0; 
+    let umbralPreFiebre = 37.0;
+    
+    let estadoActualFiebre = false;
+    let estadoActualPreFiebre = false;
+    let notificacionesSinLeer = 0;
+
+    function iniciarGrafica() {
+        if(tempChart) tempChart.destroy(); 
+        const ctx = document.getElementById('tempChart').getContext('2d');
+        tempChart = new Chart(ctx, { type: 'line', data: { labels: [], datasets: [{ label: 'Temp (°C)', data: [], borderColor: '#4A5568', backgroundColor: 'rgba(74, 85, 104, 0.1)', borderWidth: 3, fill: true, tension: 0.4, pointRadius: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: {display: false} }, scales: { y: { suggestedMin: 35.5, suggestedMax: 40.0 }, x: { display: true } } } });
+    }
+
+    function guardarConfig() { 
+        umbralFiebre = parseFloat(document.getElementById('input-umbral').value); 
+        umbralPreFiebre = parseFloat(document.getElementById('input-umbral-pre').value);
+        
+        if(umbralPreFiebre >= umbralFiebre) {
+            mostrarToast("Precaución no puede ser mayor a Fiebre", "error");
+            return;
+        }
+        mostrarToast("Umbrales actualizados", "success"); 
+    }
+
+    function registrarAlarma(temp, tipo) {
+        const fecha = new Date();
+        const horaStr = fecha.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        const fechaStr = fecha.toLocaleDateString();
+        
+        const esFiebre = (tipo === 'fiebre');
+        const colorDominante = esFiebre ? 'var(--danger)' : 'var(--warning)';
+        const fondoIcono = esFiebre ? '#ffebee' : '#fff3cd';
+        const titulo = esFiebre ? 'Alerta de Fiebre Alta' : 'Alerta: Subiendo';
+        const mensaje = esFiebre ? `La temperatura alcanzó los ${temp}°C` : `Temperatura en ascenso a ${temp}°C`;
+
+        const notifLista = document.getElementById('notif-lista');
+        if(notifLista.innerText.includes('No tienes')) notifLista.innerHTML = '';
+        
+        const nuevaNotif = `
+            <div class="list-item" style="border-left-color: ${colorDominante};">
+                <div class="item-icon" style="background: ${fondoIcono}; color: ${esFiebre ? colorDominante : '#856404'};"><i class="fas fa-exclamation-triangle"></i></div>
+                <div class="item-details">
+                    <h4>${titulo}</h4>
+                    <p>${mensaje}</p>
+                    <p style="font-size:10px; margin-top:4px;">Hace un momento</p>
+                </div>
+            </div>`;
+        notifLista.insertAdjacentHTML('afterbegin', nuevaNotif);
+        
+        notificacionesSinLeer++;
+        document.getElementById('notif-badge').innerText = notificacionesSinLeer;
+        document.getElementById('notif-badge').style.display = 'block';
+
+        const histLista = document.getElementById('historial-lista');
+        if(histLista.innerText.includes('No hay')) histLista.innerHTML = '';
+        
+        const nuevoHistorial = `
+            <div class="list-item" style="border-left-color: ${colorDominante};">
+                <div class="item-icon" style="background: ${fondoIcono}; color: ${esFiebre ? colorDominante : '#856404'};"><i class="fas fa-thermometer-full"></i></div>
+                <div class="item-details">
+                    <h4>${fechaStr}</h4>
+                    <p>${titulo} a las ${horaStr}</p>
+                </div>
+                <div class="item-temp" style="color: ${esFiebre ? colorDominante : '#856404'};">${temp}°C</div>
+            </div>`;
+        histLista.insertAdjacentHTML('afterbegin', nuevoHistorial);
+
+        if(esFiebre) { mostrarToast(`¡Fiebre Alta! ${temp}°C`, "error"); } 
+        else { mostrarToast(`Atención: Sube a ${temp}°C`, "warning"); }
+    }
+
+    /* ================= WEB BLUETOOTH API ================= */
+    let caracteristicaTemperatura;
+    let dispositivoBluetooth;
+
+    async function conectarBluetooth() {
+        try {
+            mostrarToast("Buscando PediCare...", "warning");
+            
+            dispositivoBluetooth = await navigator.bluetooth.requestDevice({
+                filters: [{ name: 'PediCare' }],
+                optionalServices: [0x181A] 
+            });
+
+            const server = await dispositivoBluetooth.gatt.connect();
+            const service = await server.getPrimaryService(0x181A);
+            caracteristicaTemperatura = await service.getCharacteristic(0x2A6E);
+
+            await caracteristicaTemperatura.startNotifications();
+            caracteristicaTemperatura.addEventListener('characteristicvaluechanged', manejarDatosBluetooth);
+
+            document.getElementById('btnConectar').innerText = "Sensor Vinculado Correctamente";
+            document.getElementById('btnConectar').style.backgroundColor = "#28a745";
+            document.getElementById('btnConectar').style.borderColor = "#28a745";
+            
+            mostrarToast("¡Sensor conectado exitosamente!", "success");
+
+        } catch (error) {
+            console.error("Error Bluetooth:", error);
+            mostrarToast("Conexión cancelada o fallida", "error");
+        }
+    }
+
+    function manejarDatosBluetooth(event) {
+        const dataView = event.target.value;
+        const decoder = new TextDecoder('utf-8');
+        const textoTemp = decoder.decode(dataView);
+        const tempFloat = parseFloat(textoTemp);
+
+        if (!isNaN(tempFloat) && tempFloat > 20.0) {
+            procesarTemperatura(tempFloat.toFixed(1));
+            
+            if (grabando) {
+                let horaActual = new Date().toLocaleTimeString();
+                historialDatos.push({ tiempo: horaActual, temp: tempFloat.toFixed(1) });
+            }
+        }
+    }
+
+    function procesarTemperatura(temp) {
+        document.getElementById('temp-display').innerText = temp;
+        const hora = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'});
+        document.getElementById('hora-act').innerText = hora;
+        
+        const circulo = document.getElementById('circle-indicator');
+        const badge = document.getElementById('estado-badge');
+        
+        badge.style.backgroundColor = '';
+        badge.style.color = '';
+
+        const audioAlarma = document.getElementById('alarmaAudio');
+
+        if (temp >= umbralFiebre) {
+            circulo.style.borderColor = 'var(--danger)';
+            badge.className = 'status-badge status-fever'; 
+            badge.innerText = 'Estado: Fiebre Alta';
+            
+            if(audioAlarma.paused) audioAlarma.play(); 
+
+            if (!estadoActualFiebre) { 
+                estadoActualFiebre = true; 
+                registrarAlarma(temp, 'fiebre'); 
+            }
+        } 
+        else if (temp >= umbralPreFiebre) {
+            circulo.style.borderColor = 'var(--warning)';
+            badge.className = 'status-badge status-warning'; 
+            badge.innerText = 'Estado: Precaución';
+            
+            audioAlarma.pause(); 
+            audioAlarma.currentTime = 0;
+            
+            estadoActualFiebre = false; 
+            
+            if (!estadoActualPreFiebre) { 
+                estadoActualPreFiebre = true; 
+                registrarAlarma(temp, 'prefiebre'); 
+            }
+        } 
+        else if (temp >= 22.0) {
+            circulo.style.borderColor = 'var(--success)';
+            badge.className = 'status-badge status-normal'; 
+            badge.innerText = 'Estado: Normal';
+            
+            audioAlarma.pause(); 
+            audioAlarma.currentTime = 0;
+            
+            estadoActualFiebre = false;
+            estadoActualPreFiebre = false; 
+        } 
+
+        if(tempChart && tempChart.data) {
+            if(tempChart.data.labels.length > 15) { tempChart.data.labels.shift(); tempChart.data.datasets[0].data.shift(); }
+            tempChart.data.labels.push(hora); tempChart.data.datasets[0].data.push(temp);
+            tempChart.update();
+        }
+    }
+
+    /* ================= GENERACIÓN DE PDF Y GRABACIÓN ================= */
+    let grabbing = false;
+    let recording = false;
+    let grabando = false;
+    let historialDatos = [];
+
+    function iniciarMedicion() {
+        if(!dispositivoBluetooth || !dispositivoBluetooth.gatt.connected) {
+            mostrarToast("Conecta el sensor Bluetooth primero", "warning");
+            return;
+        }
+
+        grabando = true;
+        historialDatos = []; 
+        
+        document.getElementById('btnIniciar').disabled = true;
+        document.getElementById('btnDetener').disabled = false;
+        document.getElementById('btnDescargar').disabled = true;
+        
+        mostrarToast("Grabación de reporte iniciada", "success");
+    }
+
+    function detenerMedicion() {
+        grabando = false;
+        
+        document.getElementById('btnIniciar').disabled = false;
+        document.getElementById('btnDetener').disabled = true;
+        document.getElementById('btnDescargar').disabled = false; 
+        
+        mostrarToast("Grabación finalizada, lista para PDF", "success");
+    }
+
+    function descargarPDF() {
+        if (historialDatos.length === 0) {
+            mostrarToast("No hay datos para el PDF.", "warning");
+            return;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(16);
+        doc.text("Reporte de Monitoreo PediCare", 105, 20, null, null, "center");
+        
+        doc.setFontSize(12);
+        doc.setFont("helvetica", "normal");
+        const nombrePaciente = document.getElementById('nombre-perfil-sidebar').innerText;
+        doc.text(`Paciente: ${nombrePaciente}`, 14, 30);
+        doc.text(`Fecha: ${new Date().toLocaleDateString()}`, 14, 38);
+        
+        const tableData = historialDatos.map(d => [d.tiempo, `${d.temp} °C`]);
+        
+        doc.autoTable({
+            startY: 45,
+            head: [['Hora de Medición', 'Temperatura Registrada']],
+            body: tableData,
+            headStyles: { fillColor: [74, 85, 104] },
+            alternateRowStyles: { fillColor: [244, 247, 246] }
+        });
+        
+        doc.save(`Reporte_PediCare_${nombrePaciente.replace(/ /g, '_')}.pdf`);
+        mostrarToast("Reporte descargado exitosamente", "success");
+    }
+</script>
+
+</body>
+</html>
