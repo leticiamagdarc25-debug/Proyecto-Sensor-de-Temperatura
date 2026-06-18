@@ -239,7 +239,6 @@
         if(!usuario || !password) { mostrarToast("Ingresa usuario y contraseña", "error"); return; }
 
         try {
-            // 1. Intentamos leer el archivo usuarios.json desde tu repositorio de GitHub Pages
             const response = await fetch('usuarios.json?nocache=' + new Date().getTime());
             let usuariosDeGithub = {};
             
@@ -249,10 +248,7 @@
                 console.warn("No se pudo leer el archivo usuarios.json en GitHub. Usando solo respaldo local.");
             }
 
-            // 2. Traer también cuentas creadas localmente en esta sesión como respaldo
             let usuariosLocales = JSON.parse(localStorage.getItem('usuarios_pedicare')) || {};
-            
-            // 3. Buscar coincidencia priorizando el JSON global de GitHub
             const datos = usuariosDeGithub[usuario] || usuariosLocales[usuario];
 
             if(datos && datos.password === password) {
@@ -447,8 +443,9 @@
         try {
             mostrarToast("Buscando PediCare...", "warning");
             
+            // ACA ESTÁ EL CAMBIO CLAVE: Ajustamos el filtro para coincidir con tu ESP32
             dispositivoBluetooth = await navigator.bluetooth.requestDevice({
-                filters: [{ name: 'PediCare' }],
+                filters: [{ name: 'GUARDiAN PediCare' }],
                 optionalServices: [0x181A] 
             });
 
