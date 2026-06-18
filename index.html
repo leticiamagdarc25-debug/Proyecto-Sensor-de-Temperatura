@@ -443,7 +443,6 @@
         try {
             mostrarToast("Buscando PediCare...", "warning");
             
-            // ACA ESTÁ EL CAMBIO CLAVE: Ajustamos el filtro para coincidir con tu ESP32
             dispositivoBluetooth = await navigator.bluetooth.requestDevice({
                 filters: [{ name: 'GUARDiAN PediCare' }],
                 optionalServices: [0x181A] 
@@ -472,9 +471,12 @@
         const dataView = event.target.value;
         const decoder = new TextDecoder('utf-8');
         const textoTemp = decoder.decode(dataView);
+        
+        console.log("Temperatura cruda recibida de PediCare:", textoTemp);
+
         const tempFloat = parseFloat(textoTemp);
 
-        if (!isNaN(tempFloat) && tempFloat > 20.0) {
+        if (!isNaN(tempFloat)) {
             procesarTemperatura(tempFloat.toFixed(1));
             
             if (grabando) {
